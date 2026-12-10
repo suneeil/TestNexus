@@ -13,13 +13,17 @@ import org.sun.testnexus.report.ReportContextRegistry;
 
 
 import java.io.File;
+import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Supplier;
 
 import static org.sun.testnexus.common.PropertyFileUtil.getProperty;
 
@@ -96,34 +100,20 @@ public class RestUtils {
     }
 
     private static RequestSpecification getRequestSpec(String hostKey) {
+        return requestSpecForBaseUri(getHost(hostKey));
+    }
+
+    private static RequestSpecification requestSpecForBaseUri(String baseUri) {
         return RestAssured
                 .given()
                 .filter(new AllureRestFilter())
                 .config(getRestAssuredConfig())
-                .baseUri(getHost(hostKey));
+                .baseUri(baseUri);
     }
 
-    private static RequestSpecification getRequestSpec(String hostKey, Object requestPayload, Map<String, String> headers) {
-        return getRequestSpec(hostKey)
-                .headers(headers)
-                .body(requestPayload);
+    private static RequestSpecification getRequestSpec(String hostKey, RequestConfig config) {
+        return applyConfig(getRequestSpec(hostKey), config);
     }
-
-    private static RequestSpecification getRequestSpec(String hostKey, RequestConfig requestConfig) {
-        RequestSpecification requestSpecification = getRequestSpec(hostKey)
-                .config(getRestAssuredConfig())
-                .baseUri(getHost(hostKey));
-        return applyConfig(requestSpecification, requestConfig);
-
-    }
-
-    private static RequestSpecification getRequestSpec(String hostKey, Object reqPayload, Map<String, String> headers, RequestConfig config) {
-        RequestSpecification spec = getRequestSpec(hostKey)
-                .headers(headers)
-                .body(reqPayload);
-        return applyConfig(spec, config);
-    }
-
 
     private static RequestSpecification applyConfig(RequestSpecification spec, RequestConfig config) {
         if(config == null) {
@@ -234,34 +224,7 @@ public class RestUtils {
             Map<String, String> headers,
             Map<String, ?> pathParams,
             Map<String, ?> queryParams) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey).headers(headers);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.get(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(GET_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in GET request: " + e.getMessage());
-            throw new RuntimeException("Failed to perform GET request", e);
-        }
+        return get(hostKey, path, headers, pathParams, queryParams, null);
     }
 
     public static Response get(
@@ -271,34 +234,8 @@ public class RestUtils {
             Map<String, ?> pathParams,
             Map<String, ?> queryParams,
             RequestConfig config) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey, config).headers(headers);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.get(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(GET_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in GET request: " + e.getMessage());
-            throw new RuntimeException("Failed to perform GET request", e);
-        }
+        return execute(() -> getHost(hostKey), GET_METHOD, path, null,
+                headers, pathParams, queryParams, config);
     }
 
     public static Response post(
@@ -308,34 +245,7 @@ public class RestUtils {
             Map<String, String> headers,
             Map<String, ?> pathParams,
             Map<String, ?> queryParams) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey, payload, headers);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.post(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(POST_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in POST request: " + e.getMessage());
-            throw new RuntimeException("Failed to perform POST request", e);
-        }
+        return post(hostKey, path, payload, headers, pathParams, queryParams, null);
     }
 
     public static Response post(
@@ -346,34 +256,8 @@ public class RestUtils {
             Map<String, ?> pathParams,
             Map<String, ?> queryParams,
             RequestConfig config) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey, payload, headers, config);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.post(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(POST_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in POST request: " + e.getMessage());
-            throw new RuntimeException("Failed to perform POST request", e);
-        }
+        return execute(() -> getHost(hostKey), POST_METHOD, path, payload,
+                headers, pathParams, queryParams, config);
     }
 
     public static Response put(
@@ -383,35 +267,7 @@ public class RestUtils {
             Map<String, String> headers,
             Map<String, ?> pathParams,
             Map<String, ?> queryParams) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey, payload, headers);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.put(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(PUT_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in PUT request: " + e.getMessage());
-
-            throw new RuntimeException("Failed to perform PUT request", e);
-        }
+        return put(hostKey, path, payload, headers, pathParams, queryParams, null);
     }
 
     public static Response put(
@@ -422,34 +278,8 @@ public class RestUtils {
             Map<String, ?> pathParams,
             Map<String, ?> queryParams,
             RequestConfig config) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey, payload, headers, config);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.put(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(PUT_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in PUT request: " + e.getMessage());
-            throw new RuntimeException("Failed to perform PUT request", e);
-        }
+        return execute(() -> getHost(hostKey), PUT_METHOD, path, payload,
+                headers, pathParams, queryParams, config);
     }
 
     public static Response delete(
@@ -458,35 +288,7 @@ public class RestUtils {
             Map<String, String> headers,
             Map<String, ?> pathParams,
             Map<String, ?> queryParams) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey).headers(headers);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.delete(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(DELETE_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in DELETE request: " + e.getMessage());
-
-            throw new RuntimeException("Failed to perform DELETE request", e);
-        }
+        return delete(hostKey, path, headers, pathParams, queryParams, null);
     }
 
     public static Response delete(
@@ -496,34 +298,8 @@ public class RestUtils {
             Map<String, ?> pathParams,
             Map<String, ?> queryParams,
             RequestConfig config) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey, config).headers(headers);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.delete(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(DELETE_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in DELETE request: " + e.getMessage());
-            throw new RuntimeException("Failed to perform DELETE request", e);
-        }
+        return execute(() -> getHost(hostKey), DELETE_METHOD, path, null,
+                headers, pathParams, queryParams, config);
     }
 
     public static Response patch(
@@ -533,34 +309,7 @@ public class RestUtils {
             Map<String, String> headers,
             Map<String, ?> pathParams,
             Map<String, ?> queryParams) {
-
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
-
-        try {
-            RequestSpecification requestSpec =
-                    getRequestSpec(hostKey, payload, headers);
-
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.patch(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(PATCH_METHOD, fullUrl, response);
-
-            return response;
-        } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in PATCH request: " + e.getMessage());
-            throw new RuntimeException("Failed to perform PATCH request", e);
-        }
+        return patch(hostKey, path, payload, headers, pathParams, queryParams, null);
     }
 
     public static Response patch(
@@ -571,35 +320,192 @@ public class RestUtils {
             Map<String, ?> pathParams,
             Map<String, ?> queryParams,
             RequestConfig config) {
+        return execute(() -> getHost(hostKey), PATCH_METHOD, path, payload,
+                headers, pathParams, queryParams, config);
+    }
 
-        headers = headers != null ? headers : new HashMap<>();
-        pathParams = pathParams != null ? pathParams : new HashMap<>();
-        queryParams = queryParams != null ? queryParams : new HashMap<>();
+    private static Response execute(
+            Supplier<String> baseUri,
+            String method,
+            String path,
+            Object payload,
+            Map<String, String> headers,
+            Map<String, ?> pathParams,
+            Map<String, ?> queryParams,
+            RequestConfig config) {
 
         try {
-            RequestSpecification requestSpec = getRequestSpec(hostKey, payload, headers, config);
+            String url = baseUri.get();
+            RequestSpecification spec = requestSpecForBaseUri(url)
+                    .headers(headers == null ? Map.of() : headers);
+            switch (method) {
+                case POST_METHOD, PUT_METHOD, PATCH_METHOD -> spec.body(payload);
+                default -> { }
+            }
+            spec = applyConfig(spec, config);
+            spec = addParamsToRequest(spec, pathParams, queryParams);
 
-            requestSpec =
-                    addParamsToRequest(requestSpec, pathParams, queryParams);
-
-            Response response = requestSpec.patch(path);
-
-
-            String fullUrl = buildFullUrl(
-                    getHost(hostKey) + path,
-                    pathParams,
-                    queryParams
-            );
-
-            logResponseTime(PATCH_METHOD, fullUrl, response);
-
+            Response response = spec.request(method, path);
+            logResponseTime(method, buildFullUrl(url + path, pathParams, queryParams), response);
             return response;
         } catch (Exception e) {
-            //getReportManager().logInfoDetails("Error in PATCH request: " + e.getMessage());
-            throw new RuntimeException("Failed to perform PATCH request", e);
+            throw new RuntimeException("Failed to perform " + method + " request", e);
         }
     }
 
+    /**
+     * Returns a client for an HTTP(S) origin with an optional port and trailing slash.
+     * The client uses the supplied origin directly for each request.
+     */
+    public static OriginClient at(String origin) {
+        URI uri = URI.create(Objects.requireNonNull(origin, "origin"));
+        String scheme = uri.getScheme();
+        String path = uri.getRawPath();
+        if ((!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))
+                || uri.getHost() == null || uri.getRawUserInfo() != null
+                || uri.getPort() > 65535 || uri.getRawAuthority().endsWith(":")
+                || uri.getRawQuery() != null || uri.getRawFragment() != null
+                || (!path.isEmpty() && !"/".equals(path))) {
+            throw new IllegalArgumentException("Expected an HTTP(S) origin with an optional port");
+        }
+        return new OriginClient(scheme + "://" + uri.getRawAuthority(), Map.of());
+    }
+
+    /** An immutable REST client with optional default headers for one origin. */
+    public static final class OriginClient {
+        private final String origin;
+        private final Map<String, String> defaultHeaders;
+
+        private OriginClient(String origin, Map<String, String> defaultHeaders) {
+            this.origin = origin;
+            this.defaultHeaders = defaultHeaders;
+        }
+
+        /** Returns a new client with the supplied default headers. */
+        public OriginClient withHeaders(Map<String, String> headers) {
+            return new OriginClient(origin, Map.copyOf(Objects.requireNonNull(headers, "headers")));
+        }
+
+        private Response executeAtOrigin(
+                String method,
+                String path,
+                Object payload,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams,
+                RequestConfig config) {
+
+            if (path == null || !path.startsWith("/") || path.startsWith("//")
+                    || path.indexOf('\\') >= 0 || path.indexOf('#') >= 0
+                    || path.chars().anyMatch(Character::isISOControl)) {
+                throw new IllegalArgumentException("Expected an endpoint path starting with a single slash");
+            }
+
+            Map<String, String> effectiveHeaders = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            effectiveHeaders.putAll(defaultHeaders);
+            if (headers != null) {
+                effectiveHeaders.putAll(headers);
+            }
+            return execute(() -> origin, method, path, payload, effectiveHeaders,
+                    pathParams, queryParams, config);
+        }
+
+        public Response get(
+                String path,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams) {
+            return get(path, headers, pathParams, queryParams, null);
+        }
+
+        public Response get(
+                String path,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams,
+                RequestConfig config) {
+            return executeAtOrigin(GET_METHOD, path, null,
+                    headers, pathParams, queryParams, config);
+        }
+
+        public Response post(
+                String path,
+                Object payload,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams) {
+            return post(path, payload, headers, pathParams, queryParams, null);
+        }
+
+        public Response post(
+                String path,
+                Object payload,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams,
+                RequestConfig config) {
+            return executeAtOrigin(POST_METHOD, path, payload,
+                    headers, pathParams, queryParams, config);
+        }
+
+        public Response put(
+                String path,
+                Object payload,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams) {
+            return put(path, payload, headers, pathParams, queryParams, null);
+        }
+
+        public Response put(
+                String path,
+                Object payload,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams,
+                RequestConfig config) {
+            return executeAtOrigin(PUT_METHOD, path, payload,
+                    headers, pathParams, queryParams, config);
+        }
+
+        public Response delete(
+                String path,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams) {
+            return delete(path, headers, pathParams, queryParams, null);
+        }
+
+        public Response delete(
+                String path,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams,
+                RequestConfig config) {
+            return executeAtOrigin(DELETE_METHOD, path, null,
+                    headers, pathParams, queryParams, config);
+        }
+
+        public Response patch(
+                String path,
+                Object payload,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams) {
+            return patch(path, payload, headers, pathParams, queryParams, null);
+        }
+
+        public Response patch(
+                String path,
+                Object payload,
+                Map<String, String> headers,
+                Map<String, ?> pathParams,
+                Map<String, ?> queryParams,
+                RequestConfig config) {
+            return executeAtOrigin(PATCH_METHOD, path, payload,
+                    headers, pathParams, queryParams, config);
+        }
+    }
 
     /**
      * Performs a POST request to upload a file with query parameters.
