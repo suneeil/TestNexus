@@ -9,8 +9,8 @@ description: Diagnose failed TestNexus Maven/JUnit 5 REST, gRPC, and Playwright 
 Produce an evidence-based root-cause hypothesis, distinguish test/framework/application/environment failures, and propose the smallest safe correction. Diagnosis is not permission to edit.
 
 ## Repository context
-- Read `AGENTS.md` first and honor its approval-before-mutation rule.
-- Inspect actual Maven modules, test configuration, profiles, and reporting paths; do not assume a Playwright module or a fixed report directory exists.
+- Read the target repository's `AGENTS.md` or equivalent instructions first and apply its approval rules.
+- Inspect the target Maven modules, active profiles, test filters, and reporting configuration. For a consumer build, identify the resolved TestNexus artifact version and follow the consumer or CI configuration for steps, logs, and output paths.
 - Common sources include Maven output, `target/surefire-reports/`, `target/failsafe-reports/` (if configured), configured Allure results, CI logs, application logs, and Playwright screenshots/videos/traces (if present).
 
 ## Approval boundary
@@ -25,7 +25,7 @@ Produce an evidence-based root-cause hypothesis, distinguish test/framework/appl
 ### 1. Collect evidence
 1. Ask for or locate the exact failing command, timestamp/run, environment, commit, test identifier, and exit status when available.
 2. Inspect the first meaningful error, complete causal stack trace, and relevant Surefire/Failsafe XML.
-3. Read configured Allure results, attachments, and generated report only if present; distinguish raw results from HTML report.
+3. Find the raw Allure result for the same test invocation and follow its attachment references. Confirm the artifacts belong to the failing run, especially across retries, parallel workers, and report aggregation. Check generated HTML separately. If the expected evidence is missing, determine which stage failed before attributing a cause.
 4. For REST/gRPC, inspect sanitized request/response metadata, status, latency, deadlines, and service availability; avoid disclosing payload secrets.
 5. For Playwright, inspect screenshots, traces, video, console errors, page source, locator failures, browser/context lifecycle, and test-to-artifact association.
 6. Compare with recent code/configuration changes and prior known-good runs if evidence exists.

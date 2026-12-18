@@ -59,6 +59,9 @@ public final class AllureRestFilter implements OrderedFilter {
             request.getCookies().forEach(cookie -> result.append(cookie.getName()).append(": ").append(MASK)
                     .append(System.lineSeparator()));
         }
+        if(!ReportConfig.includePayloads()) {
+            return result.append(System.lineSeparator()).append("Request payload: <omitted>").toString();
+        }
         if(request.getFormParams() != null && !request.getFormParams().isEmpty()) {
             result.append(System.lineSeparator()).append("Form Parameters:").append(System.lineSeparator());
             request.getFormParams().forEach((key, value) -> result.append(key).append(": ").append(value)
@@ -79,7 +82,8 @@ public final class AllureRestFilter implements OrderedFilter {
                 .append("Headers:").append(System.lineSeparator())
                 .append(headers(response.getHeaders()));
 
-        byte[] body = response.getBody() == null ? new byte[0] : response.asByteArray();
+        byte[] body = ReportConfig.includePayloads() && response.getBody() != null
+                ? response.asByteArray() : new byte[0];
         result.append(System.lineSeparator()).append("Response Body:").append(System.lineSeparator())
                 .append(BodyFormatter.format(body, response.getContentType()));
         return result.toString();

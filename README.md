@@ -4,6 +4,19 @@ Reusable Java 27 utilities published as a Maven package through GitHub Packages.
 
 For UI automation, see the [optional Playwright module](testnexus-playwright/README.md).
 
+## Reporting authenticated API tests
+
+TestNexus masks common credential headers, including `Authorization` and
+`x-user-id`, in its REST and gRPC Allure attachments. Add custom header names
+with the comma-separated `testNexus.report.masked-headers` setting.
+
+Set `testNexus.report.include-payloads=false` on the test JVM, or set
+`TESTNEXUS_REPORT_INCLUDE_PAYLOADS=false`, to omit REST form parameters and
+REST and gRPC request and response bodies from TestNexus attachments. Use this
+for suites whose payloads may contain secrets. Payload capture is enabled by
+default and does not mask individual fields. Keep secrets out of URLs, error
+messages, and custom logs.
+
 ## Publishing a release
 
 1. Push these files to the `suneeil/testNexus` GitHub repository.

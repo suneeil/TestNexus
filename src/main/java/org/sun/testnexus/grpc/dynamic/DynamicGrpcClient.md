@@ -154,18 +154,22 @@ report to `grpc_result/allure-report`.
 
 ### Sensitive metadata
 
-Authorization metadata is masked by default. The client currently also places
-the effective token in `x-user-id`; add that key to the masked-header setting if
-it contains sensitive data:
+The token is sent in both `Authorization` and `x-user-id`. TestNexus masks both
+metadata values in Allure by default. Add custom credential header names with
+the comma-separated `testNexus.report.masked-headers` setting.
+
+For suites that send credentials or other sensitive data in payloads, omit
+request and response bodies and REST form parameters from TestNexus attachments:
 
 ```bash
 mvn verify -Pgrpc-tests \
-  -DtestNexus.report.masked-headers=x-user-id
+  -DtestNexus.report.include-payloads=false
 ```
 
-Body contents are attached to the report and are not field-masked. Avoid putting
-secrets in request or response bodies, and protect the Allure result artifacts.
-Attachment bodies default to a 1 MiB limit. Configure a different positive limit
+Payload capture is enabled by default and does not mask individual fields.
+Keep credentials out of URLs, status descriptions, and custom logs, which are
+outside the payload setting. Attachment bodies default to a 1 MiB limit.
+Configure a different positive limit
 with `-DtestNexus.report.max-body-bytes=524288`.
 
 ## 6. Parallel execution
