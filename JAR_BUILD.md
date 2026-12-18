@@ -211,7 +211,7 @@ ls "$CONSUMER_MAVEN_REPO/org/sun/testnexus/testNexus/1.0.0"
 
 ## 8. Consume the package from another GitHub Actions workflow
 
-For a workflow in another repository, configure Java using the same Maven server ID:
+This example uses Java 27 for artifacts built from this checkout. If your project resolves a different TestNexus release, check its Java requirement and your build's compiler and toolchain settings before choosing the CI JDK. Use the Maven server ID from the consuming POM.
 
 ```yaml
 permissions:
@@ -223,7 +223,7 @@ steps:
     uses: actions/setup-java@v4
     with:
       distribution: temurin
-      java-version: '21'
+      java-version: '27'
       server-id: github
       server-username: GITHUB_ACTOR
       server-password: GITHUB_TOKEN

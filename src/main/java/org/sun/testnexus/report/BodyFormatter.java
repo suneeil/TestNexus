@@ -15,6 +15,9 @@ public final class BodyFormatter {
     }
 
     public static String format(Object body, String contentType) {
+        if(!ReportConfig.includePayloads()) {
+            return "<omitted>";
+        }
         if(body == null) {
             return "<empty>";
         }

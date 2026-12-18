@@ -13,16 +13,23 @@ public final class ReportConfig {
 
     private static final String MAX_BODY_BYTES = "testNexus.report.max-body-bytes";
     private static final String MASKED_HEADERS = "testNexus.report.masked-headers";
+    private static final String INCLUDE_PAYLOADS = "testNexus.report.include-payloads";
     private static final Set<String> DEFAULT_MASKED_HEADERS = Set.of(
             "Authorization",
             "Proxy-Authorization",
             "Cookie",
             "Set-Cookie",
             "X-API-Key",
+            "X-User-Id",
             "Api-Key"
     );
 
     private ReportConfig() {
+    }
+
+    static boolean includePayloads() {
+        String configured = property(INCLUDE_PAYLOADS);
+        return configured == null || Boolean.parseBoolean(configured.trim());
     }
 
     public static int maxBodyBytes() {
